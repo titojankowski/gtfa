@@ -28,23 +28,11 @@ don't have to.
 
 Grab the latest **`GTFA.app.zip`** from the
 [**Releases**](https://github.com/titojankowski/gtfa/releases) page, unzip it,
-and drag `GTFA.app` to your Applications folder.
+and drag `GTFA.app` to your Applications folder, then double-click to open.
 
-### First launch
-
-The app is free and open-source but **not notarized by Apple**, so the first
-time you open it macOS will warn that it's from an unidentified developer. This
-is expected. To open it:
-
-- **Right-click** (or Control-click) `GTFA.app` → **Open** → **Open** in the
-  dialog. You only need to do this once; afterwards it opens normally.
-
-If macOS says the app is *"damaged and can't be opened"* (this happens with
-downloaded, un-notarized apps), clear the quarantine flag once from Terminal:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/GTFA.app
-```
+The app is **signed and notarized by Apple**, so it opens normally — macOS may
+show a one-time "downloaded from the internet, are you sure you want to open it?"
+prompt; just click **Open**. Requires macOS 14 (Sonoma) or later.
 
 ## Build it yourself
 
