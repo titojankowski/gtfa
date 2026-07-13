@@ -1,0 +1,11 @@
+# Swift / SPM build artifacts
+.build/
+dist/
+*.o
+*.swiftmodule
+
+# macOS
+.DS_Store
+
+# Icon working files
+Resources/AppIcon.iconset/
