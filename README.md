@@ -24,7 +24,29 @@ don't have to.
 - Validates real PDFs by magic bytes, so you never save a disguised error page.
 - No accounts, no dependencies — system frameworks only.
 
-## Build & run
+## Download (no build needed)
+
+Grab the latest **`GTFA.app.zip`** from the
+[**Releases**](https://github.com/titojankowski/gtfa/releases) page, unzip it,
+and drag `GTFA.app` to your Applications folder.
+
+### First launch
+
+The app is free and open-source but **not notarized by Apple**, so the first
+time you open it macOS will warn that it's from an unidentified developer. This
+is expected. To open it:
+
+- **Right-click** (or Control-click) `GTFA.app` → **Open** → **Open** in the
+  dialog. You only need to do this once; afterwards it opens normally.
+
+If macOS says the app is *"damaged and can't be opened"* (this happens with
+downloaded, un-notarized apps), clear the quarantine flag once from Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/GTFA.app
+```
+
+## Build it yourself
 
 Requires macOS 14+ and the Swift toolchain (Xcode or Command Line Tools).
 
