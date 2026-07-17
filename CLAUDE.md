@@ -119,6 +119,37 @@ puts fast/free/no-JS sources first and the expensive browser engine last.
 
 If every source fails, show "Article not found."
 
+### 2.3 Command-line interface
+
+The same binary doubles as a CLI so other programs can use the fetch chain.
+Entry point: a plain `@main` type whose `static func main()` inspects
+`CommandLine.arguments` — with no user arguments it calls the SwiftUI
+`App.main()`; with arguments it runs headless. Filter out Finder/`open` launch
+flags (`-psn_…`, and `-NS…`/`-Apple…` flag+value pairs) so double-clicking the
+app never lands in CLI mode.
+
+```
+gtfa <doi-or-url> [-o <file-or-directory>] [-q|--quiet] [-h|--help] [--version]
+```
+
+- Runs the identical retrieval chain (§2.2), including the WKWebView browser
+  tier — a hidden WKWebView works in a headless CLI process as long as the
+  main run loop runs. Implementation: spawn the fetch in a
+  `Task { @MainActor in … exit(code) }` and then block in `RunLoop.main.run()`
+  (this drives both the main-actor executor and WebKit's delegate callbacks).
+- **Output contract:** progress/status lines go to **stderr** (suppressed by
+  `-q`); on success the saved file's absolute path is the **only line on
+  stdout**. Exit codes: `0` saved, `1` not found, `64` usage error, `74` write
+  error.
+- `-o` may be an existing directory (or any path with a trailing `/`) — the
+  DOI-derived filename is appended — or an exact file path. Default: current
+  directory. Tilde-expand it. Filenames are sanitized as in §4.
+- The build script symlinks the app-bundle binary to `/opt/homebrew/bin/gtfa`
+  (when that directory exists and is writable) so the CLI is on the PATH.
+- Wire status reporting via an optional `onStatus: ((String) -> Void)?`
+  callback on `ArticleFetcher`, invoked alongside every status update, so the
+  CLI can stream progress without touching the UI layer.
+
 ---
 
 ## 3. Network realities the implementation MUST handle
@@ -263,10 +294,11 @@ edges), then produce a standard `.iconset` (16→512 at 1x and 2x) and compile t
 ```
 Package.swift                 // SPM manifest, macOS v14, one executableTarget "GTFA"
 Sources/GTFA/
-  GTFAApp.swift               // @main App, WindowGroup { ContentView }, fixed size
+  GTFAApp.swift               // @main entry (GUI vs CLI branch, §2.3) + the App scene
   ContentView.swift           // the UI in §4
   ArticleFetcher.swift        // the retrieval chain §2 + helpers §3
   WebViewFetcher.swift        // the WKWebView PDF/HTML fetcher §3.3
+  CLI.swift                   // the headless command-line mode §2.3
 Resources/
   AppIcon.icns                // §5 icon
 build_app.sh                  // §5 packaging

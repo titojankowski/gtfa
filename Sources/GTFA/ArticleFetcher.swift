@@ -9,6 +9,9 @@ class ArticleFetcher {
     var status: String = "Ready"
     var isLoading: Bool = false
 
+    /// Optional observer for status updates, for non-UI (CLI) callers.
+    var onStatus: ((String) -> Void)?
+
     private let scihubMirrors = [
         "https://sci-hub.se",
         "https://sci-hub.st",
@@ -111,6 +114,7 @@ class ArticleFetcher {
 
     private func updateStatus(_ msg: String) {
         status = msg
+        onStatus?(msg)
         logger.info("\(msg)")
     }
 

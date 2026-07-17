@@ -57,6 +57,14 @@ cat > "$APP_DIR/Info.plist" << 'PLIST'
 </plist>
 PLIST
 
+# Expose the CLI (the app binary doubles as `gtfa` when given arguments)
+BIN_DIR="/opt/homebrew/bin"
+if [ -d "$BIN_DIR" ] && [ -w "$BIN_DIR" ]; then
+    ln -sf "$(pwd)/dist/GTFA.app/Contents/MacOS/GTFA" "$BIN_DIR/gtfa"
+    echo "CLI installed: $BIN_DIR/gtfa"
+fi
+
 echo ""
 echo "Build complete! App is at: dist/GTFA.app"
 echo "You can double-click it or run: open dist/GTFA.app"
+echo "CLI usage: gtfa <doi-or-url> [-o <file-or-dir>] [-q]"

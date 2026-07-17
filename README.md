@@ -23,6 +23,29 @@ don't have to.
   embedded `WKWebView`.
 - Validates real PDFs by magic bytes, so you never save a disguised error page.
 - No accounts, no dependencies — system frameworks only.
+- **Doubles as a CLI** (`gtfa`) so scripts and other programs can fetch PDFs.
+
+## Command-line use
+
+The app binary is also the `gtfa` command (`build_app.sh` symlinks it into
+`/opt/homebrew/bin` when possible):
+
+```bash
+gtfa 10.1126/sciadv.adx3012                 # save to current directory
+gtfa "https://doi.org/10.1371/..." -o ~/Papers/   # save into a directory
+gtfa 10.1073/pnas.2306987120 -o paper.pdf -q      # exact filename, no progress
+```
+
+Progress streams to stderr; on success the saved file's absolute path is the
+only line on stdout, so it composes cleanly:
+
+```bash
+open "$(gtfa -q 10.1126/sciadv.adx3012 -o ~/Downloads/)"
+```
+
+Exit codes: `0` saved, `1` not found, `64` usage error, `74` write error.
+The CLI runs the full fallback chain including the WebKit browser tier — no
+window is shown.
 
 ## Download (no build needed)
 
