@@ -26,9 +26,13 @@ enum CLI {
     }
 
     static func run(_ args: [String]) -> Never {
+
         var input: String?
         var output: String?
         var quiet = false
+        var greyZone = false
+        var archiveOnly = false
+        var comments = 0
 
         var i = 0
         while i < args.count {
@@ -42,6 +46,18 @@ enum CLI {
                 exit(0)
             case "-q", "--quiet":
                 quiet = true
+            case "-a", "--archive":
+                archiveOnly = true
+            case "--grey-zone", "--gray-zone":
+                greyZone = true
+            case "-c", "--comments":
+                // Optional count right after: a number, or "all".
+                comments = 100
+                if i + 1 < args.count {
+                    let next = args[i + 1].lowercased()
+                    if next == "all" { comments = Int.max; i += 1 }
+                    else if let n = Int(next), n > 0 { comments = n; i += 1 }
+                }
             case "-o", "--output":
                 i += 1
                 guard i < args.count else { failUsage("missing value for \(arg)") }
@@ -59,7 +75,8 @@ enum CLI {
         // running main run loop to deliver its delegate callbacks. exit() in
         // the task is what ends the process.
         Task { @MainActor in
-            exit(await fetch(input: input, output: output, quiet: quiet))
+            exit(await fetch(input: input, output: output, quiet: quiet,
+                             greyZone: greyZone, archiveOnly: archiveOnly, comments: comments))
         }
         RunLoop.main.run()
         exit(70) // unreachable
@@ -68,8 +85,12 @@ enum CLI {
     // MARK: - Fetch
 
     @MainActor
-    private static func fetch(input: String, output: String?, quiet: Bool) async -> Int32 {
+    private static func fetch(input: String, output: String?, quiet: Bool,
+                              greyZone: Bool, archiveOnly: Bool, comments: Int) async -> Int32 {
         let fetcher = ArticleFetcher()
+        fetcher.greyZone = greyZone
+        fetcher.archiveOnly = archiveOnly
+        fetcher.commentsLimit = comments
         if !quiet {
             fetcher.onStatus = { message in
                 FileHandle.standardError.write(Data((message + "\n").utf8))
@@ -77,7 +98,14 @@ enum CLI {
         }
 
         guard let (data, filename) = await fetcher.fetchPDF(doi: input) else {
-            FileHandle.standardError.write(Data("Article not found\n".utf8))
+            var message = fetcher.notFoundReason ?? "Article not found"
+            // Don't let a legal-only miss read as "this paper doesn't exist".
+            if fetcher.greyZoneWouldHelp {
+                message += "\nNo openly licensed copy found. Re-run with --grey-zone to"
+                    + " also try Sci-Hub, which redistributes paywalled articles without"
+                    + " the publisher's permission."
+            }
+            FileHandle.standardError.write(Data((message + "\n").utf8))
             return 1
         }
 
@@ -129,25 +157,51 @@ enum CLI {
 
     // MARK: - Usage
 
-    private static let usage = """
+    static let subcommandUsage = ""
+
+    static let usage = """
         GTFA — Get The F***ing Article
-        Usage: gtfa <doi-or-url> [-o <file-or-directory>] [-q]
+        Usage: gtfa <doi-or-url> [-o <file-or-directory>] [-q] [--archive] [--comments [N|all]] [--grey-zone]\(subcommandUsage)
 
         Finds and downloads the PDF for a DOI or publisher article URL, trying
-        the same source chain as the GTFA app (Sci-Hub, publisher-direct,
-        Unpaywall, PMC, OpenAlex, headless browser engine, web search).
-        Prints the saved file's path to stdout on success.
+        the same source chain as the GTFA app: publisher-direct, landing page,
+        Unpaywall, PMC, OpenAlex, the Wayback Machine, headless browser
+        engine, web search. Prints the saved file's path to stdout on success.
+
+        Web archives: a web address with no DOI (a news story, a page that is
+        gone or paywalled) is fetched from archive.today or the Wayback Machine
+        and saved as a PDF of the page. An archive link (web.archive.org/web/…,
+        archive.ph/…) is fetched as that exact snapshot. archive.today always
+        asks automated browsers for a CAPTCHA; the GTFA app shows it to you to
+        solve, the CLI tells you where to open it.
+
+        By default only those sources are used — open access, the publisher's
+        own copy, or a copy the author was entitled to post.
 
         Options:
           -o, --output <path>   Destination file or directory (default: current directory)
           -q, --quiet           Suppress progress messages (they go to stderr)
+          -a, --archive         Skip the live site: get the newest copy from the
+                                web archives only
+          -c, --comments [N|all]
+                                Add reader comments after the article, most
+                                recommended first, with their top replies
+                                (default 100). NYT, Washington Post, WSJ, Guardian,
+                                Daily Mail, Fox News,
+                                NY Post, Ars Technica, Hacker News; other links get
+                                their Hacker News discussion if there is one.
+                                Saved on their own if the article can't be had.
+              --grey-zone       Also try Sci-Hub after every legal source has
+                                failed. Sci-Hub redistributes paywalled articles
+                                without the publisher's permission; that may be
+                                unlawful where you are. Off unless you pass this.
           -h, --help            Show this help
               --version         Show version
 
         Exit codes: 0 saved, 1 not found, 64 usage error, 74 write error
         """
 
-    private static func failUsage(_ message: String) -> Never {
+    static func failUsage(_ message: String) -> Never {
         FileHandle.standardError.write(Data("gtfa: \(message)\n\n\(usage)\n".utf8))
         exit(64)
     }

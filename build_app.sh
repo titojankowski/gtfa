@@ -6,6 +6,12 @@ cd "$(dirname "$0")"
 echo "Building GTFA..."
 swift build -c release 2>&1
 
+# Date-stamped build number, so the running app can say how old it is (see the
+# footer in ContentView). A stale copy in /Applications is invisible otherwise —
+# that is exactly how a January bundle kept "failing" on links the current
+# build fetches fine.
+BUILD_STAMP="$(date +%Y.%m.%d.%H%M)"
+
 # Create .app bundle
 APP_DIR="dist/GTFA.app/Contents"
 rm -rf dist
@@ -19,7 +25,7 @@ cp .build/release/GTFA "$APP_DIR/MacOS/GTFA"
 cp Resources/AppIcon.icns "$APP_DIR/Resources/AppIcon.icns"
 
 # Create Info.plist
-cat > "$APP_DIR/Info.plist" << 'PLIST'
+cat > "$APP_DIR/Info.plist" << PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -31,7 +37,7 @@ cat > "$APP_DIR/Info.plist" << 'PLIST'
     <key>CFBundleIdentifier</key>
     <string>com.gtfa.app</string>
     <key>CFBundleVersion</key>
-    <string>1.0</string>
+    <string>${BUILD_STAMP}</string>
     <key>CFBundleShortVersionString</key>
     <string>1.0</string>
     <key>CFBundleExecutable</key>
@@ -64,7 +70,26 @@ if [ -d "$BIN_DIR" ] && [ -w "$BIN_DIR" ]; then
     echo "CLI installed: $BIN_DIR/gtfa"
 fi
 
+# Ad-hoc sign so Gatekeeper stops re-prompting after every rebuild.
+codesign --force --deep --sign - "dist/GTFA.app" 2>/dev/null || true
+
+# Install to /Applications. Without this the app you launch from Spotlight is
+# whatever old bundle happens to be lying around — a January PyInstaller build
+# was still being launched months after the Swift rewrite, which is why fixes
+# "didn't work".
+INSTALL_DIR="/Applications/GTFA.app"
+rm -rf "$INSTALL_DIR"
+cp -R "dist/GTFA.app" "$INSTALL_DIR" && echo "Installed: $INSTALL_DIR"
+
+# Retire stale duplicates so Spotlight/LaunchServices can only find the new one.
+for stale in "../dist/GTFA.app" "$HOME/Applications/GTFA.app"; do
+    if [ -d "$stale" ]; then
+        mv "$stale" "${stale%.app}.app.retired-$(date +%Y%m%d%H%M%S)"
+        echo "Retired stale bundle: $stale"
+    fi
+done
+
 echo ""
-echo "Build complete! App is at: dist/GTFA.app"
-echo "You can double-click it or run: open dist/GTFA.app"
+echo "Build complete ($BUILD_STAMP)! App is at: dist/GTFA.app (installed to /Applications)"
+echo "You can double-click it or run: open -a GTFA"
 echo "CLI usage: gtfa <doi-or-url> [-o <file-or-dir>] [-q]"
